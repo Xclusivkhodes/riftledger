@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
   ArrowLeftRight,
   Check,
   ChevronDown,
   ChevronUp,
-  Lock,
   RotateCcw,
   Search,
-  Sparkles,
-  Trophy,
   Undo2,
-  Zap,
 } from "lucide-react";
 import {
   Champion,
@@ -80,7 +75,7 @@ export function DraftRoom({
   const [roleFilter, setRoleFilter] = useState<Role | "All">("All");
   const [poolFilter, setPoolFilter] = useState<"all" | "available" | "locked">("all");
   const [selectedChampId, setSelectedChampId] = useState<string | null>(null);
-  const [planExpanded, setPlanExpanded] = useState(true);
+  const [planExpanded, setPlanExpanded] = useState(() => (typeof window !== "undefined" ? window.innerWidth > 960 : true));
   const searchRef = useRef<HTMLInputElement>(null);
 
   const game = series.games[series.activeGameIndex]!;
@@ -186,7 +181,9 @@ export function DraftRoom({
     setSelectedChampId(null);
   };
 
-  const renderSidePanel = (side: Side) => {
+  const selectedChamp = selectedChampId ? champById.get(selectedChampId) : null;
+
+  const renderSideColumn = (side: Side) => {
     const isBlue = side === "blue";
     const teamName = isBlue ? game.blueTeam : game.redTeam;
     const profile = isBlue ? blueProfile : redProfile;
@@ -196,55 +193,26 @@ export function DraftRoom({
     const totalDmg = Math.max(comp.adCount + comp.apCount + comp.mixedCount, 1);
 
     return (
-      <section className="panel side-column" aria-label={(isBlue ? "Blue" : "Red") + " side draft"}>
-        <div className={"side-header " + side}>
+      <section className={"side-col " + side} aria-label={(isBlue ? "Blue" : "Red") + " side draft"}>
+        <div className="side-col-head">
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span className={"badge " + (isBlue ? "badge-blue" : "badge-red")}>
-                {isBlue ? "BLUE" : "RED"}
-              </span>
-              <button
-                type="button"
-                onClick={() => onInspectTeam(teamName)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  fontWeight: 600,
-                  fontSize: 13.5,
-                  color: "var(--text-primary)",
-                  textAlign: "left",
-                }}
-                title={"Open Macro Scouting for " + teamName}
-              >
-                {teamName}
-              </button>
-            </div>
-            <div className="panel-subtitle tabular" style={{ marginTop: 2 }}>
-              {isBlue ? profile.blueWinRate : profile.redWinRate}% {isBlue ? "Blue" : "Red"} WR ·{" "}
-              {profile.games}G scouted
+            <button
+              type="button"
+              className="side-team-btn"
+              onClick={() => onInspectTeam(teamName)}
+              title={"Open Macro Scouting for " + teamName}
+            >
+              {teamName}
+            </button>
+            <div className="side-meta tabular">
+              {isBlue ? "Blue side" : "Red side"} · {isBlue ? profile.blueWinRate : profile.redWinRate}% WR · {profile.games}G
             </div>
           </div>
-          {game.winner === side && (
-            <span className="badge badge-success">
-              <Trophy size={11} /> Win
-            </span>
-          )}
+          {game.winner === side && <span className="win-flag">WIN</span>}
         </div>
 
-        <div>
-          <div
-            style={{
-              padding: "0 12px",
-              fontSize: 11,
-              fontWeight: 600,
-              color: "var(--text-muted)",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-            }}
-          >
-            Bans
-          </div>
+        <div className="bans-block">
+          <div className="bans-label">Bans</div>
           <div className="bans-row">
             {bans.map((cid, idx) => {
               const champ = cid ? champById.get(cid) : undefined;
@@ -256,17 +224,19 @@ export function DraftRoom({
                 <div
                   key={idx}
                   className={
-                    "ban-slot" + (champ ? " filled" : "") + (isTurn ? " active-turn" : "")
+                    "ban-slot" +
+                    (champ ? " filled" : "") +
+                    (isTurn ? (isBlue ? " active-turn-blue" : " active-turn-red") : "")
                   }
                   title={champ ? "Banned: " + champ.name : "Ban " + (idx + 1)}
                 >
                   {champ ? (
                     <>
-                      <ChampionAvatar champion={champ} size={42} />
+                      <img src={champ.iconUrl} alt={champ.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                       <div className="ban-slash" />
                     </>
                   ) : (
-                    <span className="tabular">B{idx + 1}</span>
+                    <span>{isBlue ? "B" : "R"}{idx + 1}</span>
                   )}
                 </div>
               );
@@ -274,7 +244,7 @@ export function DraftRoom({
           </div>
         </div>
 
-        <div className="picks-list">
+        <div className="picks-ledger">
           {picks.map((cid, idx) => {
             const champ = cid ? champById.get(cid) : undefined;
             const isTurn =
@@ -286,35 +256,23 @@ export function DraftRoom({
               <div
                 key={idx}
                 className={
-                  "pick-slot" +
+                  "pick-row" +
                   (isTurn ? (isBlue ? " active-turn-blue" : " active-turn-red") : "")
                 }
                 data-testid={side + "-pick-" + idx}
               >
+                <span className="pick-code">{slotCode}</span>
                 {champ ? (
-                  <ChampionAvatar champion={champ} size={36} />
+                  <ChampionAvatar champion={champ} size={38} />
                 ) : (
-                  <div
-                    className="champ-avatar tabular"
-                    style={{ width: 36, height: 36, fontSize: 11 }}
-                  >
-                    {slotCode}
-                  </div>
+                  <div className="pick-empty-box" aria-hidden="true" />
                 )}
-                <div className="pick-slot-meta">
-                  <div className="pick-slot-name">
-                    {champ ? champ.name : isTurn ? "Selecting " + slotCode + "..." : "Open Slot"}
+                <div className="pick-info">
+                  <div className={"pick-name" + (!champ ? " empty" : "")}>
+                    {champ ? champ.name : isTurn ? "Selecting…" : ROLES[idx]}
                   </div>
-                  <div className="pick-slot-sub">
-                    {champ ? (
-                      <>
-                        <span>{champ.roles.join(" / ")}</span>
-                        <span>·</span>
-                        <span>{champ.damageType}</span>
-                      </>
-                    ) : (
-                      <span>{ROLES[idx]}</span>
-                    )}
+                  <div className="pick-sub">
+                    {champ ? champ.roles.join(" / ") + " · " + champ.damageType : isTurn ? ROLES[idx] : "Open"}
                   </div>
                 </div>
               </div>
@@ -322,34 +280,21 @@ export function DraftRoom({
           })}
         </div>
 
-        <div className="comp-telemetry">
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5 }}>
-            <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>Damage Profile</span>
-            <span className="tabular" style={{ color: "var(--text-secondary)" }}>
+        <div className="comp-footer">
+          <div className="comp-footer-row">
+            <span>Damage mix</span>
+            <span className="mono">
               {comp.adCount} AD · {comp.apCount} AP · {comp.mixedCount} Mix
             </span>
           </div>
           <div className="damage-bar" aria-label="Damage profile bar">
             <div className="damage-ad" style={{ width: (comp.adCount / totalDmg) * 100 + "%" }} />
             <div className="damage-ap" style={{ width: (comp.apCount / totalDmg) * 100 + "%" }} />
-            <div
-              className="damage-mixed"
-              style={{ width: (comp.mixedCount / totalDmg) * 100 + "%" }}
-            />
+            <div className="damage-mixed" style={{ width: (comp.mixedCount / totalDmg) * 100 + "%" }} />
           </div>
           {comp.warnings.map((w, i) => (
-            <div
-              key={i}
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 6,
-                fontSize: 11.5,
-                color: "var(--fearless)",
-              }}
-            >
-              <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>{w}</span>
+            <div key={i} className="comp-warning">
+              {w}
             </div>
           ))}
         </div>
@@ -359,13 +304,13 @@ export function DraftRoom({
 
   return (
     <div>
-      {/* Series Control Bar */}
-      <div className="panel series-bar">
-        <div className="series-controls">
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-            <span className="badge badge-blue">Blue</span>
+      {/* Matchup Control Strip */}
+      <div className="matchup-strip">
+        <div className="matchup-controls">
+          <label className="team-picker">
+            <span className="side-dot blue" aria-hidden="true" />
             <select
-              className="select"
+              className="select select-inline"
               aria-label="Team A"
               value={series.teamA}
               onChange={(e) => onUpdateSeriesSettings({ teamA: e.target.value })}
@@ -378,16 +323,16 @@ export function DraftRoom({
             </select>
           </label>
 
-          <span className="series-score-pill tabular" data-testid="series-score">
+          <span className="score-readout" data-testid="series-score">
             <span>{score.teamA}</span>
-            <span style={{ color: "var(--text-muted)" }}>–</span>
+            <span style={{ color: "var(--text-muted)" }}>:</span>
             <span>{score.teamB}</span>
           </span>
 
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-            <span className="badge badge-red">Red</span>
+          <label className="team-picker">
+            <span className="side-dot red" aria-hidden="true" />
             <select
-              className="select"
+              className="select select-inline"
               aria-label="Team B"
               value={series.teamB}
               onChange={(e) => onUpdateSeriesSettings({ teamB: e.target.value })}
@@ -399,6 +344,8 @@ export function DraftRoom({
               ))}
             </select>
           </label>
+
+          <span className="control-sep" aria-hidden="true" />
 
           <select
             className="select"
@@ -425,111 +372,106 @@ export function DraftRoom({
 
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-ghost btn-sm"
             onClick={onSwapCurrentSides}
             title="Swap Blue and Red sides for the current game"
           >
             <ArrowLeftRight size={13} />
-            Swap Sides
+            Swap sides
           </button>
         </div>
 
-        <div className="game-pills" role="tablist" aria-label="Series games">
+        <div className="game-tabs" role="tablist" aria-label="Series games">
           {series.games.map((g, idx) => (
             <button
               key={g.gameNumber}
               type="button"
               role="tab"
               aria-selected={idx === series.activeGameIndex}
-              className={"game-pill tabular" + (idx === series.activeGameIndex ? " active" : "")}
+              className={"game-tab" + (idx === series.activeGameIndex ? " active" : "")}
               onClick={() => onChangeGame(idx)}
               data-testid={"game-tab-" + g.gameNumber}
             >
-              Game {g.gameNumber}
-              {g.winner && <Check size={12} />}
+              G{g.gameNumber}
+              {g.winner && <Check size={11} />}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Coaching Draft Plan Strip */}
-      <section className="panel draft-plan-strip" aria-label="Pre-game Draft Plan">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <Sparkles size={14} style={{ color: "var(--accent)" }} />
-            <strong style={{ fontSize: 13 }}>
-              Game {game.gameNumber} Draft Plan ({game.blueTeam} vs {game.redTeam})
-            </strong>
-            <span className="badge badge-fearless tabular" data-testid="fearless-count-badge">
-              <Lock size={11} /> {allGameLockouts.size} Fearless Locked
+      {/* Collapsible Coach's Brief (Hairline-ruled, no sparkle, no card box) */}
+      <section className="coach-brief" aria-label="Pre-game Draft Plan">
+        <div className="coach-brief-head">
+          <div className="coach-brief-title">
+            <span>
+              Game {game.gameNumber} Coaching Brief · {game.blueTeam} vs {game.redTeam}
+            </span>
+            <span className="fearless-counter" data-testid="fearless-count-badge">
+              <span className="side-dot fearless" aria-hidden="true" />
+              {allGameLockouts.size} Fearless locked
             </span>
           </div>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-ghost btn-sm"
             onClick={() => setPlanExpanded((v) => !v)}
           >
             {planExpanded ? (
               <>
-                Hide Plan <ChevronUp size={13} />
+                Hide brief <ChevronUp size={13} />
               </>
             ) : (
               <>
-                Show Plan <ChevronDown size={13} />
+                Show brief <ChevronDown size={13} />
               </>
             )}
           </button>
         </div>
 
         {planExpanded && (
-          <div className="draft-plan-grid">
-            <div>
-              <div className="plan-col-label">Priority Target Bans vs {draftPlan.opponentTeam}</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="brief-columns">
+            <div className="brief-col">
+              <div className="section-kicker">Target bans vs {draftPlan.opponentTeam}</div>
+              <div className="target-ban-list">
                 {draftPlan.priorityBans.length > 0 ? (
                   draftPlan.priorityBans.map((b) => {
                     const champ = champById.get(b.championId);
                     if (!champ) return null;
                     return (
-                      <div
-                        key={b.championId}
-                        style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}
-                      >
-                        <ChampionAvatar champion={champ} size={24} />
+                      <div key={b.championId} className="target-ban-row">
+                        <ChampionAvatar champion={champ} size={22} />
                         <strong>{champ.name}</strong>
-                        <span style={{ color: "var(--text-muted)" }}>— {b.reason}</span>
+                        <span className="target-ban-reason">{b.reason}</span>
                       </div>
                     );
                   })
                 ) : (
-                  <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                  <span className="target-ban-reason">
                     Top opponent comfort picks are already banned or Fearless-locked.
                   </span>
                 )}
               </div>
             </div>
 
-            <div>
-              <div className="plan-col-label">Macro Counter-Plan</div>
-              <ul className="plan-list">
+            <div className="brief-col">
+              <div className="section-kicker">Macro counter-plan</div>
+              <ul className="brief-bullets">
                 {draftPlan.macroDirectives.map((d, i) => (
                   <li key={i}>{d}</li>
                 ))}
               </ul>
             </div>
 
-            <div>
-              <div className="plan-col-label">Fearless Series State</div>
-              <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)" }}>
+            <div className="brief-col">
+              <div className="section-kicker">Fearless series state</div>
+              <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 {draftPlan.fearlessSummary}
               </p>
               {draftPlan.pinchTargetRole && (
-                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
-                  <span className="badge badge-fearless">
-                    Pinch Target: {draftPlan.pinchTargetRole.role}
-                  </span>
-                  <span className="panel-subtitle tabular">
-                    {draftPlan.pinchTargetRole.topTwoShare}% top-2 share
+                <div className="brief-pinch-note tabular">
+                  <span className="side-dot fearless" aria-hidden="true" />
+                  <span>
+                    Pinch target: <strong>{draftPlan.pinchTargetRole.role}</strong> ({draftPlan.pinchTargetRole.topTwoShare}% top-2 share)
                   </span>
                 </div>
               )}
@@ -538,40 +480,36 @@ export function DraftRoom({
         )}
       </section>
 
-      {/* Main 3-Column Draft Board */}
-      <div className="draft-board">
-        {renderSidePanel("blue")}
+      {/* Main 3-Column Architectural Draft Desk */}
+      <div className="draft-desk">
+        {renderSideColumn("blue")}
 
-        <section className="panel pool-column" aria-label="Champion selection and recommendations">
-          <div className="turn-banner">
-            <div>
+        <section className="center-col" aria-label="Champion selection and recommendations">
+          <div className="turn-bar">
+            <div className="turn-heading-wrap">
               {currentStep ? (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span
-                    className={
-                      "badge " + (currentStep.side === "blue" ? "badge-blue" : "badge-red")
-                    }
-                  >
-                    Step {currentStep.index + 1}/20 · Phase {currentStep.phase}
+                <>
+                  <span className={"step-code " + currentStep.side}>
+                    {String(currentStep.index + 1).padStart(2, "0")}/20 · P{currentStep.phase}
                   </span>
-                  <strong style={{ fontSize: 14 }} data-testid="active-turn-label">
+                  <h1 className="turn-title" data-testid="active-turn-label">
                     {currentStep.label} — {actingTeam}
-                  </strong>
-                </div>
+                  </h1>
+                </>
               ) : (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span className="badge badge-success">Draft Complete</span>
-                  <strong style={{ fontSize: 14 }} data-testid="active-turn-label">
-                    Game {game.gameNumber} locked in — record winner to advance series
-                  </strong>
-                </div>
+                <>
+                  <span className="step-code complete">20/20 · COMPLETE</span>
+                  <h1 className="turn-title" data-testid="active-turn-label">
+                    Game {game.gameNumber} Draft Locked
+                  </h1>
+                </>
               )}
             </div>
 
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <div className="turn-actions">
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-ghost btn-sm"
                 onClick={onUndo}
                 disabled={game.currentStepIndex === 0}
                 title="Undo last ban or pick"
@@ -580,17 +518,17 @@ export function DraftRoom({
               </button>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-ghost btn-sm"
                 onClick={onAutoDraftRemaining}
                 disabled={isDraftComplete}
                 data-testid="auto-draft-btn"
                 title="Fill remaining draft steps using tactical recommendations"
               >
-                <Zap size={13} /> Auto-Draft
+                Auto-Draft
               </button>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-ghost btn-sm"
                 onClick={onResetGame}
                 disabled={game.currentStepIndex === 0}
               >
@@ -600,27 +538,13 @@ export function DraftRoom({
           </div>
 
           {isDraftComplete ? (
-            <div
-              style={{
-                margin: "0 16px 12px",
-                padding: "14px 16px",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--border-subtle)",
-                background: "var(--bg-surface-elevated)",
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
+            <div className="winner-strip">
               <div>
                 <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                  Record Game {game.gameNumber} Winner
+                  Record Game {game.gameNumber} winner
                 </div>
-                <div className="panel-subtitle">
-                  Recording a winner locks all 10 picked champions into the Fearless Ledger and opens
-                  Game {game.gameNumber + 1}.
+                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Locks all 10 picked champions into the Fearless Ledger and opens Game {game.gameNumber + 1}.
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -630,7 +554,7 @@ export function DraftRoom({
                   onClick={() => onRecordWinner("blue")}
                   data-testid="record-blue-win"
                 >
-                  <Trophy size={14} /> {game.blueTeam} Won (Blue)
+                  {game.blueTeam} Won (Blue)
                 </button>
                 <button
                   type="button"
@@ -638,26 +562,17 @@ export function DraftRoom({
                   onClick={() => onRecordWinner("red")}
                   data-testid="record-red-win"
                 >
-                  <Trophy size={14} /> {game.redTeam} Won (Red)
+                  {game.redTeam} Won (Red)
                 </button>
               </div>
             </div>
           ) : (
             recommendations.length > 0 && (
-              <div>
-                <div
-                  style={{
-                    padding: "0 16px 6px",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.04em",
-                  }}
-                >
-                  Suggested {currentStep.action === "ban" ? "Bans" : "Picks"} for {actingTeam}
+              <div className="recs-section">
+                <div className="recs-label">
+                  Suggested {currentStep.action === "ban" ? "bans" : "picks"} for {actingTeam}
                 </div>
-                <div className="recs-strip">
+                <div className="recs-grid">
                   {recommendations.map((rec) => {
                     const champ = champById.get(rec.championId);
                     if (!champ) return null;
@@ -671,32 +586,13 @@ export function DraftRoom({
                           setSelectedChampId(null);
                         }}
                       >
-                        <ChampionAvatar champion={champ} size={32} />
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 6,
-                            }}
-                          >
-                            <strong style={{ fontSize: 12.5 }}>{champ.name}</strong>
-                            <span className="badge" style={{ fontSize: 10 }}>
-                              {rec.tag}
-                            </span>
+                        <ChampionAvatar champion={champ} size={30} />
+                        <div className="rec-body">
+                          <div className="rec-top">
+                            <span className="rec-name">{champ.name}</span>
+                            <span className="rec-tag">{rec.tag}</span>
                           </div>
-                          <div
-                            style={{
-                              fontSize: 11.5,
-                              color: "var(--text-muted)",
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            {rec.reason}
-                          </div>
+                          <div className="rec-reason">{rec.reason}</div>
                         </div>
                       </button>
                     );
@@ -708,35 +604,25 @@ export function DraftRoom({
 
           {/* Pool Filter Toolbar */}
           <div className="pool-toolbar">
-            <div style={{ position: "relative", flex: "1 1 180px", minWidth: 160 }}>
-              <Search
-                size={14}
-                style={{
-                  position: "absolute",
-                  left: 10,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "var(--text-muted)",
-                }}
-              />
+            <div className="search-wrap">
+              <Search size={13} className="search-icon" />
               <input
                 ref={searchRef}
                 type="search"
-                className="input"
-                style={{ width: "100%", paddingLeft: 30 }}
-                placeholder="Search champions... (press /)"
+                className="search-input"
+                placeholder="Search champions ( / )"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search champions"
               />
             </div>
 
-            <div className="role-filters" role="group" aria-label="Role filter">
+            <div className="role-tabs" role="group" aria-label="Role filter">
               {(["All", ...ROLES] as const).map((role) => (
                 <button
                   key={role}
                   type="button"
-                  className={"filter-chip" + (roleFilter === role ? " active" : "")}
+                  className={"role-tab" + (roleFilter === role ? " active" : "")}
                   onClick={() => setRoleFilter(role)}
                 >
                   {role}
@@ -751,20 +637,19 @@ export function DraftRoom({
               onChange={(e) => setPoolFilter(e.target.value as "all" | "available" | "locked")}
             >
               <option value="all">All ({champions.length})</option>
-              <option value="available">Available Only</option>
+              <option value="available">Available</option>
               <option value="locked">Fearless Locked ({lockouts.size})</option>
             </select>
           </div>
 
-          {/* Champion Grid or Empty State */}
+          {/* Portrait-First Champion Grid */}
           {filteredChampions.length === 0 ? (
             <div className="state-box" data-testid="empty-pool-state">
-              <Search size={20} style={{ color: "var(--text-muted)" }} />
               <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>
                 No champions match your filters
               </div>
               <div style={{ fontSize: 12.5 }}>
-                Try clearing the search query or switching back to All roles / All availability.
+                Clear the search query or switch back to All roles.
               </div>
               <button
                 type="button"
@@ -792,7 +677,7 @@ export function DraftRoom({
                     type="button"
                     disabled={!check.allowed}
                     className={
-                      "champ-card" +
+                      "champ-tile" +
                       (isSelected ? " selected" : "") +
                       (lock ? " fearless-locked" : "") +
                       (isUsed ? " used-game" : "")
@@ -804,20 +689,21 @@ export function DraftRoom({
                         setSelectedChampId(null);
                       }
                     }}
-                    title={check.reason ?? champ.name + " (" + champ.roles.join("/") + ")"}
-                    data-testid={"champ-" + champ.id}
+                    title={
+                      lock
+                        ? champ.name + " — Fearless Locked (Game " + lock.gameNumber + ", " + lock.pickedByTeam + ")"
+                        : champ.name + " — " + champ.roles.join("/") + " · " + champ.damageType
+                    }
                   >
-                    <ChampionAvatar champion={champ} size={44} />
-                    <div className="champ-name">{champ.name}</div>
-                    {lock ? (
-                      <span className="champ-lock-tag tabular">LOCKED · G{lock.gameNumber}</span>
-                    ) : isUsed ? (
-                      <span className="champ-meta">In Game</span>
-                    ) : (
-                      <span className="champ-meta">
-                        {champ.roles[0]} · {champ.damageType}
-                      </span>
-                    )}
+                    <div className="champ-portrait-frame">
+                      <img src={champ.iconUrl} alt={champ.name} loading="lazy" />
+                      {lock ? (
+                        <span className="champ-stamp locked">LOCKED G{lock.gameNumber}</span>
+                      ) : isUsed ? (
+                        <span className="champ-stamp used">IN DRAFT</span>
+                      ) : null}
+                    </div>
+                    <span className="champ-tile-name">{champ.name}</span>
                   </button>
                 );
               })}
@@ -826,14 +712,16 @@ export function DraftRoom({
 
           {/* Action Footer */}
           <div className="action-footer">
-            <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
-              {selectedChampId ? (
+            <div className="selection-summary">
+              {selectedChamp ? (
                 <>
-                  Selected: <strong>{champById.get(selectedChampId)?.name}</strong> (double-click or
-                  press Lock In)
+                  <strong>{selectedChamp.name}</strong>{" "}
+                  <span style={{ color: "var(--text-muted)" }}>
+                    · {selectedChamp.roles.join(" / ")} · {selectedChamp.damageType}
+                  </span>
                 </>
               ) : (
-                "Select a champion from the grid or click a recommendation above."
+                "Select a portrait or click a suggestion above to draft."
               )}
             </div>
             <button
@@ -848,18 +736,17 @@ export function DraftRoom({
           </div>
         </section>
 
-        {renderSidePanel("red")}
+        {renderSideColumn("red")}
       </div>
 
       {/* Fearless Lockout Ledger */}
-      <section className="panel fearless-ledger" aria-label="Fearless Draft Lockout Ledger">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+      <section className="section-block" aria-label="Fearless Draft Lockout Ledger">
+        <div className="section-head">
           <div>
-            <h2 className="panel-title">
-              <Lock size={14} style={{ color: "var(--fearless)" }} />
+            <h2 className="section-title">
               Fearless Lockout Ledger — Entering Game {game.gameNumber}
             </h2>
-            <div className="panel-subtitle">
+            <div className="section-sub">
               {series.fearlessMode === "hard"
                 ? "Hard Fearless: every champion picked by either team in earlier games is permanently unavailable."
                 : series.fearlessMode === "soft"
@@ -867,37 +754,43 @@ export function DraftRoom({
                 : "Standard Draft: cross-game Fearless lockouts are disabled."}
             </div>
           </div>
-          <span className="badge badge-fearless tabular">
-            {allGameLockouts.size} / {champions.length} Champions Burned
+          <span className="mono" style={{ fontSize: 12, color: "var(--fearless)" }}>
+            {allGameLockouts.size} / {champions.length} burned
           </span>
         </div>
 
-        <div className="role-pressure-grid">
+        <div className="pressure-ledger">
           {rolePressure.map((rp) => {
             const pct = Math.min(100, Math.round((rp.lockedCount / rp.metaPoolSize) * 100));
             return (
-              <div key={rp.role} className="pressure-card">
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+              <div key={rp.role} className="pressure-col">
+                <div className="pressure-top">
                   <strong>{rp.role}</strong>
-                  <span className="tabular" style={{ color: "var(--text-muted)" }}>
+                  <span className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
                     {rp.lockedCount} locked
                   </span>
                 </div>
-                <div className="pressure-bar-track">
-                  <div className="pressure-bar-fill" style={{ width: pct + "%" }} />
+                <div className="pressure-track">
+                  <div className="pressure-fill" style={{ width: pct + "%" }} />
                 </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, minHeight: 20 }}>
+                <div className="burned-list">
                   {rp.lockedIds.length === 0 ? (
-                    <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Pool intact</span>
+                    <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Pool intact</span>
                   ) : (
                     rp.lockedIds.map((id) => {
                       const c = champById.get(id);
                       const entry = allGameLockouts.get(id);
                       if (!c || !entry) return null;
                       return (
-                        <span key={id} className="badge badge-fearless" style={{ fontSize: 10 }}>
-                          {c.name} · G{entry.gameNumber}
-                        </span>
+                        <div key={id} className="burned-item">
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <ChampionAvatar champion={c} size={18} />
+                            <span>{c.name}</span>
+                          </span>
+                          <span className="mono" style={{ fontSize: 10.5, color: "var(--fearless)" }}>
+                            G{entry.gameNumber}
+                          </span>
+                        </div>
                       );
                     })
                   )}

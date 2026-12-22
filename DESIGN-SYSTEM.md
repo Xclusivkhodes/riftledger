@@ -1,41 +1,44 @@
 # Riftledger Design System
 
-Riftledger uses a restrained, neutral, high-density design system built for coaching desks. All tokens live in `src/styles/tokens.css` and all primitives in `src/styles/global.css`.
+Riftledger is designed as an architectural **League of Legends coaching desk**—a hairline-ruled draft ledger inspired by precision tools (Linear, Vercel) and broadcast draft tables rather than generic SaaS card dashboards.
 
-## 1. Color Tokens (Neutral Default)
+## 1. Color Tokens (`src/styles/tokens.css`)
 
-Page backgrounds stay strictly neutral in both themes—no brand-tinted canvases or decorative patterns.
+Strict neutral canvases in both light and dark modes with zero brand-tinted backgrounds, zero default SaaS blue, and zero decorative patterns.
 
-| Token | Light Mode | Dark Mode | Usage |
+| Token | Light Mode | Dark Mode | Role |
 | --- | --- | --- | --- |
-| `--bg-canvas` | `#ffffff` | `#0a0a0a` | Page background |
-| `--bg-surface` | `#f8f9fa` | `#111113` | Panel & card surfaces |
-| `--bg-surface-elevated` | `#ffffff` | `#141417` | Interactive slots, inputs, active tabs |
-| `--bg-surface-muted` | `#f4f4f5` | `#18181b` | Table headers, meter tracks, empty ban slots |
-| `--border-subtle` | `#e4e4e7` | `#27272a` | 1px hairline borders |
-| `--text-primary` | `#09090b` | `#fafafa` | Headings, champion names, KPI values |
-| `--text-secondary` | `#52525b` | `#a1a1aa` | Body copy, tactical directives |
-| `--text-muted` | `#71717a` | `#71717a` | Labels, metadata, timestamps |
+| `--bg-canvas` | `#ffffff` | `#0a0a0a` | Primary page canvas |
+| `--bg-subtle` | `#f7f7f6` | `#111111` | Recessed ban/pick slots, table row hover |
+| `--bg-surface` | `#f2f2f0` | `#161616` | Bar tracks, avatar frames, skeletons |
+| `--border` | `#e5e5e2` | `#222222` | Primary 1px structural hairlines |
+| `--border-subtle` | `#ededeb` | `#1a1a1a` | Row dividers and secondary column rules |
+| `--text-primary` | `#111110` | `#f4f4f2` | Primary ink, wordmark, headings |
+| `--text-secondary` | `#52524e` | `#a1a19b` | Supporting copy, champion names, summaries |
+| `--text-muted` | `#7c7c76` | `#6e6e68` | Metadata, column headers, empty labels |
+| `--ink` | `#111110` | `#f4f4f2` | High-contrast monochrome primary CTA & chart bars |
 
-### Semantic Accents
-- **Brand Accent (`--accent`):** `#2563eb` (light) / `#3b82f6` (dark) — primary buttons, active focus rings, active game pills.
-- **Blue Side (`--blue-side`):** `#2563eb` / `#60a5fa` — Blue draft header border, B1–B5 turn highlight, Blue win rate.
-- **Red Side (`--red-side`):** `#dc2626` / `#f87171` — Red draft header border, R1–R5 turn highlight, Red win rate.
-- **Fearless Lockout (`--fearless`):** `#b45309` / `#fbbf24` — burned-champion badges (`LOCKED · G1`), role pressure bars, pinch warnings.
-- **Positive (`--success`):** `#15803d` / `#4ade80` — game winner badges, high win-rate pills.
+### Restrained Domain Semantics (Thin Rules, Dots & Text Only)
+- **Blue Side (`--blue-side`):** `#1d5c9e` / `#679fd9` — 2px column header rule, active B1–B5 pick indicator, Blue WR.
+- **Red Side (`--red-side`):** `#b6362e` / `#dc6d66` — 2px column header rule, active R1–R5 pick indicator, Red WR.
+- **Fearless Lockout (`--fearless`):** `#a35c0a` / `#d89b3c` — burned-champion portrait stamp (`LOCKED G1`), role pressure hairline bar, pinch target callout.
+- **Positive / Negative (`--positive` / `--negative`):** `#1d6f42` / `#52b77a` and `#b6362e` / `#dc6d66` — objective deltas, game winners, validation banners.
 
 ## 2. Typography & Numerals
-- **UI Sans:** `Inter`, system UI fallback, `14px` base body, tight `-0.02em` tracking on KPI values and brand mark.
-- **Tabular Numerals (`.tabular`):** `font-variant-numeric: tabular-nums` on every win rate, objective average, series score, game duration, and draft step counter so columns never jitter.
+- **UI & Display (`--font-sans`):** `Instrument Sans` with clean system fallbacks (`13.5px` base, `-0.025em` tracking on wordmark and stat values).
+- **Technical Mono (`--font-mono`):** `JetBrains Mono` with `font-variant-numeric: tabular-nums` on draft step counters (`01/20 · P1`), slot codes (`B1–B5`, `R1–R5`), patch versions, series scores, and table metrics.
 
-## 3. Components & States
-- **Primitives:** `.panel`, `.panel-header`, `.btn` (`.btn-primary`, `.btn-blue`, `.btn-red`, `.btn-sm`), `.badge`, `.select`, `.input`, `.data-table`.
-- **Champion Avatar (`ChampionAvatar`):** Official Riot Data Dragon square icon with deterministic monogram fallback if offline.
+## 3. Structural Principles & Components
+- **Hairlines over boxes:** Sections are separated by 1px horizontal and vertical rules (`.draft-desk`, `.stat-ledger`, `.split-two`, `.pressure-ledger`) instead of nested rounded cards.
+- **No pill clouds or decorative garnish:** Navigation uses flush underline tabs (`.nav-tab`); status uses 6px dots (`.side-dot`) + plain text; no sparkle icons or badge clutter.
+- **Portrait-first champion pool (`.champ-tile`):** Official Riot Data Dragon square portraits (`aspect-ratio: 1`, `2px` radius) with clean bottom stamps for Fearless lockouts (`LOCKED G1`) and in-draft picks.
 - **Required UI States:**
-  - **Loading:** Animated `.skeleton-line` blocks triggered on data re-sync.
-  - **Empty:** Centered `.state-box` with one-click filter reset when champion search/filters match zero results or a team has zero games.
-  - **Error:** Accessible `role="alert"` `.error-banner` with exact field/index diagnostics on malformed scrim JSON import.
+  - **Loading:** `.skeleton-wrap` / `.skeleton-line` while verifying dataset integrity and checking live Riot Data Dragon version metadata.
+  - **Empty:** `.state-box` with one-click `Clear Filters` recovery.
+  - **Error:** Left-ruled `.error-banner` (`role="alert"`) with field-level diagnostics on malformed scrim JSON paste or `.json` file upload.
 
 ## 4. Theme & Responsiveness
-- Defaults to `prefers-color-scheme` via an inline pre-paint script in `index.html` (zero flash of unstyled theme), with a persistent 3-state header toggle (`System` → `Dark` → `Light`).
-- Breakpoints: Desktop (`1440px` 3-column draft board), Tablet (`≤1180px` compact side columns), Mobile (`≤920px` / `≤520px` single-column stack with full-width nav tabs and zero horizontal overflow).
+- Defaults to `prefers-color-scheme` via an inline pre-paint script in `index.html` (zero theme flash), with a persistent 3-state header toggle (`System` → `Dark` → `Light`).
+- **Desktop (`1440px`):** 3-column hairline Draft Desk (`276px | 1fr | 276px`), 4-column stat ledger, 5-column Fearless pressure ledger.
+- **Tablet (`≤1180px`):** Compact `236px` side columns.
+- **Mobile (`≤960px` / `≤520px`):** Two-row hairline header (wordmark + theme on row 1, full-width underline tabs on row 2), collapsed-by-default Coaching Brief so the Draft Desk opens immediately, 4-column portrait grid, zero horizontal overflow.

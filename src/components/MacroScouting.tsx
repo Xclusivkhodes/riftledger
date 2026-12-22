@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Compass, ShieldAlert, Target, TrendingUp } from "lucide-react";
 import { Champion, TeamMacroProfile } from "../types/domain";
 import { LeagueBaseline } from "../engine/scoutingEngine";
 import { ChampionAvatar } from "./ChampionAvatar";
@@ -73,8 +72,7 @@ export function MacroScouting({
 
   if (profile.games === 0) {
     return (
-      <div className="panel state-box">
-        <Compass size={22} style={{ color: "var(--text-muted)" }} />
+      <div className="state-box">
         <strong style={{ color: "var(--text-primary)" }}>No scouting matches found</strong>
         <p style={{ margin: 0, maxWidth: 420 }}>
           Select a team with recorded games or import custom scrim JSON in Series &amp; Data.
@@ -85,11 +83,11 @@ export function MacroScouting({
 
   return (
     <div>
-      {/* Header Bar */}
-      <div className="panel series-bar">
-        <div className="series-controls">
+      {/* Team & Comparison Control Strip */}
+      <div className="matchup-strip">
+        <div className="matchup-controls">
           <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
-            <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>Scout Team</span>
+            <span style={{ color: "var(--text-muted)" }}>Scout</span>
             <select
               className="select"
               aria-label="Scout team selector"
@@ -106,7 +104,7 @@ export function MacroScouting({
           </label>
 
           <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
-            <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>Compare vs</span>
+            <span style={{ color: "var(--text-muted)" }}>vs</span>
             <select
               className="select"
               aria-label="Compare team selector"
@@ -124,7 +122,10 @@ export function MacroScouting({
             </select>
           </label>
 
-          <span className="badge">{profile.macroIdentity}</span>
+          <span className="control-sep" aria-hidden="true" />
+          <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
+            {profile.macroIdentity}
+          </span>
         </div>
 
         <button
@@ -132,190 +133,158 @@ export function MacroScouting({
           className="btn btn-primary btn-sm"
           onClick={() => onStartSeriesAgainst(selectedTeam)}
         >
-          <Target size={13} /> Prep Fearless Draft vs {selectedTeam}
+          Prep Fearless Draft vs {selectedTeam}
         </button>
       </div>
 
-      {/* KPI Row */}
-      <div className="kpi-grid">
-        <div className="panel kpi-card">
-          <div className="kpi-label">Overall Record</div>
-          <div className="kpi-value tabular">{profile.winRate}% WR</div>
-          <div className="kpi-sub tabular">
-            {profile.wins}W – {profile.games - profile.wins}L ({profile.games} recorded games)
+      {/* Ruled 4-Column Stat Ledger (No boxed KPI cards) */}
+      <div className="stat-ledger">
+        <div className="stat-cell">
+          <div className="stat-label">Overall record</div>
+          <div className="stat-value tabular">{profile.winRate}% WR</div>
+          <div className="stat-detail tabular">
+            {profile.wins}W – {profile.games - profile.wins}L across {profile.games} games
           </div>
         </div>
 
-        <div className="panel kpi-card">
-          <div className="kpi-label">Side Win Rate Split</div>
-          <div className="kpi-value tabular" style={{ fontSize: 20 }}>
+        <div className="stat-cell">
+          <div className="stat-label">Side win rate split</div>
+          <div className="stat-value tabular" style={{ fontSize: 21 }}>
             <span style={{ color: "var(--blue-side)" }}>{profile.blueWinRate}% B</span>
             <span style={{ color: "var(--text-muted)", margin: "0 6px" }}>/</span>
             <span style={{ color: "var(--red-side)" }}>{profile.redWinRate}% R</span>
           </div>
-          <div className="kpi-sub tabular">
-            {profile.blueGames} Blue · {profile.redGames} Red games
+          <div className="stat-detail tabular">
+            {profile.blueGames} Blue · {profile.redGames} Red
           </div>
         </div>
 
-        <div className="panel kpi-card">
-          <div className="kpi-label">Avg Game Tempo</div>
-          <div className="kpi-value tabular">{profile.avgDurationMin}m</div>
-          <div className="kpi-sub tabular">
-            &lt;31m: {profile.fastGameWinRate}% WR · 35m+: {profile.lateGameWinRate}% WR
+        <div className="stat-cell">
+          <div className="stat-label">Average game tempo</div>
+          <div className="stat-value tabular">{profile.avgDurationMin}m</div>
+          <div className="stat-detail tabular">
+            &lt;31m: {profile.fastGameWinRate}% · 35m+: {profile.lateGameWinRate}%
           </div>
         </div>
 
-        <div className="panel kpi-card">
-          <div className="kpi-label">Economy &amp; Objective Bias</div>
-          <div className="kpi-value tabular">{profile.avgGoldPerMin} GPM</div>
-          <div className="kpi-sub">
+        <div className="stat-cell">
+          <div className="stat-label">Economy &amp; map bias</div>
+          <div className="stat-value tabular">{profile.avgGoldPerMin.toLocaleString()} GPM</div>
+          <div className="stat-detail">
             {profile.topSideBiasScore > 0.2
-              ? "Top-side bias (Voidgrubs/Herald)"
+              ? "Top-side bias (Voidgrubs / Herald)"
               : profile.topSideBiasScore < -0.2
               ? "Bot-side bias (Dragon stacking)"
-              : "Balanced Top/Bot map split"}
+              : "Balanced Top / Bot map split"}
           </div>
         </div>
       </div>
 
-      {/* Objective Matrix + Counter Playbook */}
-      <div className="scouting-grid">
-        <section className="panel" aria-label="Objective Priority Matrix">
-          <div className="panel-header">
-            <h2 className="panel-title">
-              <TrendingUp size={14} /> Objective Priority Matrix
-            </h2>
-            <span className="panel-subtitle">
+      {/* Objective Priority Matrix + Editorial Counter-Playbook */}
+      <div className="split-two">
+        <section className="split-pane" aria-label="Objective Priority Matrix">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <h2 className="section-title">Objective Priority Matrix</h2>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {profile.teamName} vs {compareProfile ? compareProfile.teamName : "Dataset Baseline"}
             </span>
           </div>
 
-          <div style={{ padding: "16px" }}>
-            <div style={{ display: "flex", gap: 16, marginBottom: 14, fontSize: 12 }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <span
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 2,
-                    background: "var(--accent)",
-                    display: "inline-block",
-                  }}
-                />
-                {profile.teamName}
-              </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)" }}>
-                <span
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 2,
-                    background: "var(--border-strong)",
-                    display: "inline-block",
-                  }}
-                />
-                {compareProfile ? compareProfile.teamName : "Dataset Baseline"}
-              </span>
-            </div>
+          <div className="obj-legend">
+            <span>
+              <span className="legend-swatch" style={{ background: "var(--ink)" }} />
+              {profile.teamName}
+            </span>
+            <span>
+              <span className="legend-swatch" style={{ background: "var(--border-strong)" }} />
+              {compareProfile ? compareProfile.teamName : "Dataset Baseline"}
+            </span>
+          </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {objectiveRows.map((row) => {
-                const valPct = Math.min(100, (row.value / row.max) * 100);
-                const refPct = Math.min(100, (row.ref / row.max) * 100);
-                const delta = Number((row.value - row.ref).toFixed(2));
-                return (
-                  <div key={row.label}>
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        fontSize: 12.5,
-                        marginBottom: 4,
-                      }}
-                    >
-                      <span style={{ fontWeight: 500 }}>{row.label}</span>
-                      <span className="tabular">
-                        <strong>{row.value}</strong>
-                        <span style={{ color: "var(--text-muted)", marginLeft: 8 }}>
-                          vs {row.ref} ({delta >= 0 ? "+" : ""}
-                          {delta})
-                        </span>
+          <div className="obj-list">
+            {objectiveRows.map((row) => {
+              const valPct = Math.min(100, (row.value / row.max) * 100);
+              const refPct = Math.min(100, (row.ref / row.max) * 100);
+              const delta = Number((row.value - row.ref).toFixed(2));
+              return (
+                <div key={row.label}>
+                  <div className="obj-row-head">
+                    <span style={{ fontWeight: 500 }}>{row.label}</span>
+                    <span className="mono" style={{ fontSize: 12 }}>
+                      <strong>{row.value}</strong>
+                      <span style={{ color: "var(--text-muted)", marginLeft: 8 }}>
+                        vs {row.ref}
                       </span>
-                    </div>
-                    <svg
-                      width="100%"
-                      height="14"
-                      viewBox="0 0 400 14"
-                      preserveAspectRatio="none"
-                      aria-label={row.label + " comparison bar"}
-                    >
-                      <rect x="0" y="0" width="400" height="6" rx="3" fill="var(--bg-surface-muted)" />
-                      <rect x="0" y="0" width={valPct * 4} height="6" rx="3" fill="var(--accent)" />
-                      <rect x="0" y="8" width="400" height="5" rx="2.5" fill="var(--bg-surface-muted)" />
-                      <rect
-                        x="0"
-                        y="8"
-                        width={refPct * 4}
-                        height="5"
-                        rx="2.5"
-                        fill="var(--border-strong)"
-                      />
-                    </svg>
+                      <span
+                        style={{
+                          marginLeft: 6,
+                          color:
+                            delta > 0
+                              ? "var(--positive)"
+                              : delta < 0
+                              ? "var(--negative)"
+                              : "var(--text-muted)",
+                        }}
+                      >
+                        ({delta >= 0 ? "+" : ""}{delta})
+                      </span>
+                    </span>
                   </div>
-                );
-              })}
-            </div>
+                  <svg
+                    width="100%"
+                    height="10"
+                    viewBox="0 0 400 10"
+                    preserveAspectRatio="none"
+                    aria-label={row.label + " comparison bar"}
+                  >
+                    <rect x="0" y="0" width="400" height="4" fill="var(--bg-surface)" />
+                    <rect x="0" y="0" width={valPct * 4} height="4" fill="var(--ink)" />
+                    <rect x="0" y="6" width="400" height="3" fill="var(--bg-surface)" />
+                    <rect x="0" y="6" width={refPct * 4} height="3" fill="var(--border-strong)" />
+                  </svg>
+                </div>
+              );
+            })}
           </div>
         </section>
 
-        <section className="panel" aria-label="Macro Counter Playbook">
-          <div className="panel-header">
-            <h2 className="panel-title">
-              <ShieldAlert size={14} /> Macro Counter-Playbook
-            </h2>
-            <span className="panel-subtitle">Derived from real match averages</span>
+        <section className="split-pane" aria-label="Macro Counter Playbook">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <h2 className="section-title">Macro Counter-Playbook</h2>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              From real match averages
+            </span>
           </div>
-          <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: 12 }}>
-            <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
-              {profile.macroSummary}
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {profile.counterPlaybook.map((item, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--border-subtle)",
-                    background: "var(--bg-surface-elevated)",
-                    fontSize: 12.5,
-                    color: "var(--text-primary)",
-                  }}
-                >
-                  {item}
-                </div>
-              ))}
-            </div>
-          </div>
+
+          <p className="playbook-summary">{profile.macroSummary}</p>
+
+          <ol className="playbook-list">
+            {profile.counterPlaybook.map((item, idx) => (
+              <li key={idx} className="playbook-item">
+                <span className="playbook-num">{String(idx + 1).padStart(2, "0")}</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ol>
         </section>
       </div>
 
       {/* Fearless Pool Depth Stress Test */}
-      <section className="panel" style={{ marginBottom: 16 }} aria-label="Fearless Pool Depth">
-        <div className="panel-header">
-          <h2 className="panel-title">Fearless Draft Pool Depth &amp; Role Pinch Risk</h2>
-          <span className="panel-subtitle">
+      <section className="section-block" aria-label="Fearless Pool Depth">
+        <div className="section-head">
+          <h2 className="section-title">Fearless Draft Pool Depth &amp; Role Pinch Risk</h2>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
             Concentration in top-2 picks per role across {profile.games} games
           </span>
         </div>
+
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Role</th>
-                <th>Unique Picks</th>
-                <th>Top-2 Concentration</th>
+                <th className="num">Unique Picks</th>
+                <th className="num">Top-2 Share</th>
                 <th>Pinch Risk</th>
                 <th>Primary Comfort Champions</th>
               </tr>
@@ -324,35 +293,36 @@ export function MacroScouting({
               {profile.roleDepth.map((rd) => (
                 <tr key={rd.role}>
                   <td style={{ fontWeight: 600 }}>{rd.role}</td>
-                  <td className="tabular">{rd.uniqueChampions}</td>
-                  <td className="tabular">{rd.topTwoShare}%</td>
+                  <td className="num mono">{rd.uniqueChampions}</td>
+                  <td className="num mono">{rd.topTwoShare}%</td>
                   <td>
-                    <span
-                      className={
-                        "badge " +
-                        (rd.pinchRisk === "High"
-                          ? "badge-red"
-                          : rd.pinchRisk === "Medium"
-                          ? "badge-fearless"
-                          : "badge-success")
-                      }
-                    >
+                    <span className="risk-indicator">
+                      <span
+                        className={
+                          "side-dot " +
+                          (rd.pinchRisk === "High"
+                            ? "negative"
+                            : rd.pinchRisk === "Medium"
+                            ? "fearless"
+                            : "positive")
+                        }
+                        aria-hidden="true"
+                      />
                       {rd.pinchRisk}
                     </span>
                   </td>
                   <td>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    <div className="comfort-inline">
                       {rd.topChampions.slice(0, 4).map((tc) => {
                         const c = champById.get(tc.championId);
                         if (!c) return null;
                         return (
-                          <span
-                            key={tc.championId}
-                            className="badge tabular"
-                            style={{ gap: 5, paddingLeft: 4 }}
-                          >
-                            <ChampionAvatar champion={c} size={18} />
-                            {c.name} ({tc.picks}G · {tc.winRate}%)
+                          <span key={tc.championId} className="comfort-item">
+                            <ChampionAvatar champion={c} size={20} />
+                            <span>{c.name}</span>
+                            <span className="comfort-stat">
+                              {tc.picks}G · {tc.winRate}%
+                            </span>
                           </span>
                         );
                       })}
@@ -365,20 +335,20 @@ export function MacroScouting({
         </div>
       </section>
 
-      {/* Most Picked & Most Banned Against */}
-      <div className="scouting-grid">
-        <section className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Top Picked Champions</h2>
-            <span className="panel-subtitle">Win rate &amp; sample count</span>
+      {/* Top Picked & Most Banned Against */}
+      <div className="split-two" style={{ marginTop: 12, borderBottom: "none" }}>
+        <section className="split-pane">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+            <h2 className="section-title">Top Picked Champions</h2>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sample &amp; win rate</span>
           </div>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Champion</th>
-                  <th>Picks</th>
-                  <th>Win Rate</th>
+                  <th className="num">Picks</th>
+                  <th className="num">Win Rate</th>
                 </tr>
               </thead>
               <tbody>
@@ -389,15 +359,16 @@ export function MacroScouting({
                     <tr key={p.championId}>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <ChampionAvatar champion={c} size={26} />
+                          <ChampionAvatar champion={c} size={24} />
                           <span style={{ fontWeight: 500 }}>{c.name}</span>
                         </div>
                       </td>
-                      <td className="tabular">{p.picks}</td>
-                      <td className="tabular">
-                        <span className={p.winRate >= 55 ? "badge badge-success" : "badge"}>
-                          {p.winRate}%
-                        </span>
+                      <td className="num mono">{p.picks}</td>
+                      <td
+                        className="num mono"
+                        style={{ color: p.winRate >= 55 ? "var(--positive)" : "var(--text-primary)" }}
+                      >
+                        {p.winRate}%
                       </td>
                     </tr>
                   );
@@ -407,18 +378,18 @@ export function MacroScouting({
           </div>
         </section>
 
-        <section className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Most Banned Against {profile.teamName}</h2>
-            <span className="panel-subtitle">Opponents&apos; top respect bans</span>
+        <section className="split-pane">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+            <h2 className="section-title">Most Banned Against {profile.teamName}</h2>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Respect bans</span>
           </div>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Champion</th>
-                  <th>Times Banned</th>
-                  <th>Share of Games</th>
+                  <th className="num">Bans</th>
+                  <th className="num">Game Share</th>
                 </tr>
               </thead>
               <tbody>
@@ -430,12 +401,12 @@ export function MacroScouting({
                     <tr key={b.championId}>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <ChampionAvatar champion={c} size={26} />
+                          <ChampionAvatar champion={c} size={24} />
                           <span style={{ fontWeight: 500 }}>{c.name}</span>
                         </div>
                       </td>
-                      <td className="tabular">{b.count}</td>
-                      <td className="tabular">{pct}%</td>
+                      <td className="num mono">{b.count}</td>
+                      <td className="num mono">{pct}%</td>
                     </tr>
                   );
                 })}

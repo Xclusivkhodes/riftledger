@@ -48,6 +48,7 @@ export function App() {
   const bundled = useMemo(() => loadBundledDataset(), []);
   const [dataset, setDataset] = useState<DatasetPayload>(bundled);
   const [isLoading, setIsLoading] = useState(false);
+  const [verificationNote, setVerificationNote] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AppView>("draft");
 
   const [themePref, setThemePref] = useState<ThemePreference>(getStoredTheme);
@@ -240,7 +241,6 @@ export function App() {
       notes: m.tournament + " (Patch " + m.patch + ")",
     }));
 
-    // Add a fresh next game so the coach can immediately draft with Fearless lockouts applied
     const last = games[games.length - 1]!;
     if (games.length < 5) {
       games.push(createEmptyGame(games.length + 1, last.redTeam, last.blueTeam));
@@ -263,6 +263,7 @@ export function App() {
     const res = validateCustomMatchesJson(raw, bundled);
     if (!res.ok) return res;
     setDataset(res.dataset);
+    setVerificationNote(null);
     const teams = getAvailableTeams(res.dataset.matches);
     if (teams.length >= 2) {
       setSeries(createSeries(teams[0]!, teams[1]!, "Bo3", "hard"));
@@ -273,14 +274,45 @@ export function App() {
 
   const handleResetToBundledData = () => {
     setDataset(bundled);
+    setVerificationNote(null);
     const teams = getAvailableTeams(bundled.matches, bundled.metadata.featuredTeams);
     setSeries(createSeries(teams[0] ?? "Cloud9", teams[1] ?? "FlyQuest", "Bo5", "hard"));
     setScoutTeam(teams[1] ?? "FlyQuest");
   };
 
-  const handleSimulateReload = () => {
+  const handleVerifyDataset = async () => {
     setIsLoading(true);
-    setTimeout(() => setIsLoading(false), 650);
+    setVerificationNote(null);
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1500);
+      let liveVersion: string | null = null;
+      try {
+        const res = await fetch("https://ddragon.leagueoflegends.com/api/versions.json", {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const versions = (await res.json()) as string[];
+          liveVersion = versions[0] ?? null;
+        }
+      } catch {
+        // Offline or blocked — fall back to local integrity check
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      const validMatches = dataset.matches.filter(
+        (m) => m.bluePicks.length === 5 && m.redPicks.length === 5
+      ).length;
+      const versionInfo = liveVersion
+        ? "Latest Riot Data Dragon: " + liveVersion + " (bundled: " + dataset.metadata.ddragonVersion + ")."
+        : "Offline check passed (bundled Data Dragon: " + dataset.metadata.ddragonVersion + ").";
+      setVerificationNote(
+        "Verified " + validMatches + "/" + dataset.matches.length + " complete match drafts. " + versionInfo
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -298,9 +330,9 @@ export function App() {
 
       <main className="main-container">
         {isLoading ? (
-          <div className="panel" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }} data-testid="loading-skeleton">
-            <div className="skeleton-line" style={{ width: "32%", height: 20 }} />
-            <div className="skeleton-line" style={{ width: "100%", height: 64 }} />
+          <div className="skeleton-wrap" data-testid="loading-skeleton">
+            <div className="skeleton-line" style={{ width: "28%", height: 18 }} />
+            <div className="skeleton-line" style={{ width: "100%", height: 52 }} />
             <div className="skeleton-line" style={{ width: "100%", height: 260 }} />
           </div>
         ) : activeView === "draft" ? (
@@ -348,10 +380,11 @@ export function App() {
             dataset={dataset}
             historicalSeries={historicalSeries}
             champById={champById}
+            verificationNote={verificationNote}
             onLoadHistoricalSeries={handleLoadHistoricalSeries}
             onImportCustomJson={handleImportCustomJson}
             onResetToBundledData={handleResetToBundledData}
-            onSimulateReload={handleSimulateReload}
+            onVerifyDataset={handleVerifyDataset}
           />
         )}
       </main>

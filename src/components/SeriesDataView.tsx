@@ -1,14 +1,5 @@
-import { useMemo, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  History,
-  Play,
-  RefreshCw,
-  RotateCcw,
-  Upload,
-} from "lucide-react";
+import { ChangeEvent, useMemo, useRef, useState } from "react";
+import { AlertCircle, Check, Download, RefreshCw, RotateCcw, Upload } from "lucide-react";
 import {
   Champion,
   DatasetPayload,
@@ -23,10 +14,11 @@ interface SeriesDataViewProps {
   dataset: DatasetPayload;
   historicalSeries: HistoricalSeriesSummary[];
   champById: Map<string, Champion>;
+  verificationNote: string | null;
   onLoadHistoricalSeries: (hist: HistoricalSeriesSummary) => void;
   onImportCustomJson: (raw: string) => { ok: true; count: number } | { ok: false; error: string };
   onResetToBundledData: () => void;
-  onSimulateReload: () => void;
+  onVerifyDataset: () => void;
 }
 
 export function SeriesDataView({
@@ -34,15 +26,17 @@ export function SeriesDataView({
   dataset,
   historicalSeries,
   champById,
+  verificationNote,
   onLoadHistoricalSeries,
   onImportCustomJson,
   onResetToBundledData,
-  onSimulateReload,
+  onVerifyDataset,
 }: SeriesDataViewProps) {
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const score = useMemo(() => getSeriesScore(series), [series]);
   const markdown = useMemo(() => exportSeriesMarkdown(series, champById), [series, champById]);
@@ -79,22 +73,44 @@ export function SeriesDataView({
     }
   };
 
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportError(null);
+    setImportSuccess(null);
+    try {
+      const text = await file.text();
+      setImportText(text);
+      const res = onImportCustomJson(text);
+      if (!res.ok) {
+        setImportError(res.error);
+      } else {
+        setImportSuccess("Imported " + res.count + " verified match records from " + file.name + ".");
+        setImportText("");
+      }
+    } catch {
+      setImportError("Could not read file " + file.name + ".");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div>
       {/* Active Series Ledger & Export */}
-      <section className="panel">
-        <div className="panel-header">
+      <section className="section-block" style={{ paddingTop: 18 }}>
+        <div className="section-head">
           <div>
-            <h2 className="panel-title">
-              Active Series Ledger: {series.teamA} {score.teamA} – {score.teamB} {series.teamB}
+            <h2 className="section-title">
+              Active Series Ledger — {series.teamA} vs {series.teamB} ({score.teamA}–{score.teamB})
             </h2>
-            <div className="panel-subtitle">
+            <div className="section-sub">
               {series.format} · {series.fearlessMode.toUpperCase()} Fearless Draft
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn btn-sm" onClick={handleCopyMarkdown}>
-              {copied ? <CheckCircle2 size={13} /> : <Download size={13} />}
+              {copied ? <Check size={13} /> : <Download size={13} />}
               {copied ? "Copied Markdown" : "Copy Draft Plan (MD)"}
             </button>
             <button
@@ -120,8 +136,8 @@ export function SeriesDataView({
                 <th>Game</th>
                 <th>Blue Side</th>
                 <th>Red Side</th>
-                <th>Status / Winner</th>
-                <th>Fearless Locked Entering</th>
+                <th>Status</th>
+                <th className="num">Fearless Locked</th>
                 <th>Blue Picks</th>
                 <th>Red Picks</th>
               </tr>
@@ -136,23 +152,25 @@ export function SeriesDataView({
                     .join(", ") || "—";
                 return (
                   <tr key={g.gameNumber}>
-                    <td className="tabular" style={{ fontWeight: 600 }}>
+                    <td className="mono" style={{ fontWeight: 600 }}>
                       G{g.gameNumber}
                     </td>
                     <td>{g.blueTeam}</td>
                     <td>{g.redTeam}</td>
                     <td>
                       {g.winner ? (
-                        <span className="badge badge-success">
-                          {g.winner === "blue" ? g.blueTeam : g.redTeam}
+                        <span style={{ color: "var(--positive)", fontWeight: 500 }}>
+                          {g.winner === "blue" ? g.blueTeam : g.redTeam} won
                         </span>
                       ) : (
-                        <span className="badge">Step {g.currentStepIndex}/20</span>
+                        <span className="mono" style={{ color: "var(--text-muted)", fontSize: 12 }}>
+                          Step {g.currentStepIndex}/20
+                        </span>
                       )}
                     </td>
-                    <td className="tabular">{locked.size}</td>
-                    <td style={{ fontSize: 12 }}>{fmt(g.bluePicks)}</td>
-                    <td style={{ fontSize: 12 }}>{fmt(g.redPicks)}</td>
+                    <td className="num mono">{locked.size}</td>
+                    <td style={{ fontSize: 12, color: "var(--text-secondary)" }}>{fmt(g.bluePicks)}</td>
+                    <td style={{ fontSize: 12, color: "var(--text-secondary)" }}>{fmt(g.redPicks)}</td>
                   </tr>
                 );
               })}
@@ -162,18 +180,17 @@ export function SeriesDataView({
       </section>
 
       {/* Historical Real Pro Series Browser */}
-      <section className="panel">
-        <div className="panel-header">
+      <section className="section-block">
+        <div className="section-head">
           <div>
-            <h2 className="panel-title">
-              <History size={14} /> Real 2026 Pro Series Replay &amp; Fork
-            </h2>
-            <div className="panel-subtitle">
-              Load an actual pro multi-game series from Leaguepedia into the Draft Room to inspect
-              Fearless lockouts or fork the next game.
+            <h2 className="section-title">2026 Pro Series Replay &amp; Fork</h2>
+            <div className="section-sub">
+              Load an actual pro multi-game series from Leaguepedia into the Draft Room to inspect Fearless lockouts or fork the next game.
             </div>
           </div>
-          <span className="badge tabular">{historicalSeries.length} Series</span>
+          <span className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+            {historicalSeries.length} series
+          </span>
         </div>
 
         <div className="table-wrap">
@@ -182,10 +199,10 @@ export function SeriesDataView({
               <tr>
                 <th>Tournament</th>
                 <th>Matchup</th>
-                <th>Score</th>
-                <th>Patch</th>
-                <th>Date (UTC)</th>
-                <th>Action</th>
+                <th className="num">Score</th>
+                <th className="num">Patch</th>
+                <th className="num">Date (UTC)</th>
+                <th className="num">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -195,21 +212,21 @@ export function SeriesDataView({
                   <td>
                     {hs.teamA} vs {hs.teamB}
                   </td>
-                  <td className="tabular">
+                  <td className="num mono">
                     {hs.scoreA} – {hs.scoreB}
                   </td>
-                  <td className="tabular">{hs.patch}</td>
-                  <td className="tabular" style={{ color: "var(--text-muted)" }}>
+                  <td className="num mono">{hs.patch}</td>
+                  <td className="num mono" style={{ color: "var(--text-muted)" }}>
                     {hs.dateUtc.slice(0, 10)}
                   </td>
-                  <td>
+                  <td className="num">
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="btn btn-ghost btn-sm"
                       onClick={() => onLoadHistoricalSeries(hs)}
                       data-testid={"load-hist-" + hs.matchId}
                     >
-                      <Play size={12} /> Load in Draft Room
+                      Load in Draft Room →
                     </button>
                   </td>
                 </tr>
@@ -220,28 +237,33 @@ export function SeriesDataView({
       </section>
 
       {/* Data Provenance & Custom Scrim Import */}
-      <div className="scouting-grid">
-        <section className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Data Sources &amp; Attribution</h2>
+      <div className="split-two" style={{ borderBottom: "none", marginTop: 12 }}>
+        <section className="split-pane">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <h2 className="section-title">Data Sources &amp; Attribution</h2>
             <button
               type="button"
               className="btn btn-sm"
-              onClick={onSimulateReload}
+              onClick={onVerifyDataset}
               data-testid="simulate-reload-btn"
             >
-              <RefreshCw size={12} /> Re-sync Data
+              <RefreshCw size={12} /> Verify &amp; Check Patch
             </button>
           </div>
-          <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
+          {verificationNote && (
+            <div className="success-banner" style={{ marginTop: 12 }}>
+              {verificationNote}
+            </div>
+          )}
+          <div className="prose-list">
             <div>
               <strong>Champions:</strong> Riot Data Dragon{" "}
-              <code className="tabular">{dataset.metadata.ddragonVersion}</code> (
+              <code className="mono">{dataset.metadata.ddragonVersion}</code> (
               {dataset.champions.length} champions). Riftledger isn&apos;t endorsed by Riot Games and
               doesn&apos;t reflect the views or opinions of Riot Games.
             </div>
             <div>
-              <strong>Match Records:</strong> {dataset.metadata.matchesSource} (
+              <strong>Match records:</strong> {dataset.metadata.matchesSource} (
               {dataset.metadata.matchCount} games,{" "}
               {dataset.metadata.dateRangeUtc[0]?.slice(0, 10)} to{" "}
               {dataset.metadata.dateRangeUtc[1]?.slice(0, 10)}). All team win rates, objective
@@ -249,25 +271,41 @@ export function SeriesDataView({
               match statistics are fabricated.
             </div>
             <div>
-              <strong>Coaching Recommendations:</strong> Draft priority bans, Fearless role-pinch
-              alerts, and counter-playbook notes are deterministic heuristics computed on top of the
-              real match metrics.
+              <strong>Coaching heuristics:</strong> Draft priority bans, Fearless role-pinch alerts,
+              and counter-playbook notes are deterministic rules computed on top of the recorded
+              match metrics.
             </div>
           </div>
         </section>
 
-        <section className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">
-              <Upload size={14} /> Import Custom Scrim / Match JSON
-            </h2>
-            {dataset.metadata.isCustomImport && (
-              <button type="button" className="btn btn-sm" onClick={onResetToBundledData}>
-                <RotateCcw size={12} /> Restore Bundled Pro Data
+        <section className="split-pane">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <h2 className="section-title">Import Custom Scrim JSON</h2>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFileUpload}
+                style={{ display: "none" }}
+                aria-label="Upload scrim JSON file"
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={12} /> Upload .json
               </button>
-            )}
+              {dataset.metadata.isCustomImport && (
+                <button type="button" className="btn btn-sm" onClick={onResetToBundledData}>
+                  <RotateCcw size={12} /> Restore Pro Data
+                </button>
+              )}
+            </div>
           </div>
-          <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+
+          <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
             <textarea
               className="textarea"
               rows={5}
@@ -279,24 +317,12 @@ export function SeriesDataView({
             />
             {importError && (
               <div className="error-banner" role="alert" data-testid="import-error-banner">
-                <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
                 <span>{importError}</span>
               </div>
             )}
-            {importSuccess && (
-              <div
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "var(--radius-sm)",
-                  background: "var(--success-bg)",
-                  color: "var(--success)",
-                  fontSize: 12.5,
-                }}
-              >
-                {importSuccess}
-              </div>
-            )}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            {importSuccess && <div className="success-banner">{importSuccess}</div>}
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
