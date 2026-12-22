@@ -42,9 +42,8 @@ export function TopNav({
             </svg>
             <span className="wordmark-text">Riftledger</span>
           </div>
-          <span className="brand-divider" aria-hidden="true" />
-          <span className="brand-meta">
-            {isCustomImport ? "Custom" : "Leaguepedia"} · {matchCount}G · {patchVersion}
+          <span className="brand-meta" title={(isCustomImport ? "Custom dataset" : "Leaguepedia pro matches") + " · Patch " + patchVersion}>
+            {matchCount}G · {patchVersion}
           </span>
         </div>
 
@@ -82,13 +81,13 @@ export function TopNav({
             data-testid="theme-toggle"
           >
             {themePref === "system" ? (
-              <Monitor size={13} />
+              <Monitor size={14} />
             ) : themePref === "dark" ? (
-              <Moon size={13} />
+              <Moon size={14} />
             ) : (
-              <Sun size={13} />
+              <Sun size={14} />
             )}
-            <span style={{ textTransform: "capitalize" }}>{themePref}</span>
+            <span className="theme-btn-text">{themePref}</span>
           </button>
         </div>
       </div>

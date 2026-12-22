@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { loadBundledDataset, validateCustomMatchesJson } from "./data/dataLoader";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { validateCustomMatchesJson } from "./data/matchUtils";
 import {
   computeLeagueBaseline,
   computeTeamMacroProfile,
@@ -26,8 +26,13 @@ import {
 } from "./types/domain";
 import { AppView, ThemePreference, TopNav } from "./components/TopNav";
 import { DraftRoom } from "./components/DraftRoom";
-import { MacroScouting } from "./components/MacroScouting";
-import { SeriesDataView } from "./components/SeriesDataView";
+
+const MacroScouting = lazy(() =>
+  import("./components/MacroScouting").then((m) => ({ default: m.MacroScouting }))
+);
+const SeriesDataView = lazy(() =>
+  import("./components/SeriesDataView").then((m) => ({ default: m.SeriesDataView }))
+);
 
 function getSystemTheme(): "light" | "dark" {
   if (typeof window === "undefined" || !window.matchMedia) return "dark";
@@ -45,8 +50,8 @@ function getStoredTheme(): ThemePreference {
 }
 
 export function App() {
-  const bundled = useMemo(() => loadBundledDataset(), []);
-  const [dataset, setDataset] = useState<DatasetPayload>(bundled);
+  const [bundled, setBundled] = useState<DatasetPayload | null>(null);
+  const [dataset, setDataset] = useState<DatasetPayload | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [verificationNote, setVerificationNote] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AppView>("draft");
@@ -54,6 +59,26 @@ export function App() {
   const [themePref, setThemePref] = useState<ThemePreference>(getStoredTheme);
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(getSystemTheme);
   const resolvedTheme = themePref === "system" ? systemTheme : themePref;
+
+  const [series, setSeries] = useState<DraftSeries | null>(null);
+  const [scoutTeam, setScoutTeam] = useState<string>("Gen.G");
+  const [compareTeam, setCompareTeam] = useState<string>("__baseline__");
+
+  useEffect(() => {
+    let active = true;
+    import("./data/dataset.json").then((mod) => {
+      if (!active) return;
+      const payload = mod.default as unknown as DatasetPayload;
+      const teams = getAvailableTeams(payload.matches, payload.metadata.featuredTeams);
+      setBundled(payload);
+      setDataset(payload);
+      setSeries(createSeries(teams[0] ?? "T1", teams[1] ?? "Gen.G", "Bo5", "hard"));
+      setScoutTeam(teams[1] ?? teams[0] ?? "Gen.G");
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
@@ -73,47 +98,58 @@ export function App() {
   }, []);
 
   const champById = useMemo(
-    () => new Map(dataset.champions.map((c) => [c.id, c])),
-    [dataset.champions]
+    () => new Map((dataset?.champions ?? []).map((c) => [c.id, c])),
+    [dataset]
   );
 
-  const baseline = useMemo(() => computeLeagueBaseline(dataset.matches), [dataset.matches]);
+  const baseline = useMemo(
+    () => (dataset ? computeLeagueBaseline(dataset.matches) : null),
+    [dataset]
+  );
 
   const availableTeams = useMemo(
-    () => getAvailableTeams(dataset.matches, dataset.metadata.featuredTeams),
-    [dataset.matches, dataset.metadata.featuredTeams]
+    () =>
+      dataset
+        ? getAvailableTeams(dataset.matches, dataset.metadata.featuredTeams)
+        : [],
+    [dataset]
   );
 
-  const [series, setSeries] = useState<DraftSeries>(() =>
-    createSeries(availableTeams[0] ?? "Cloud9", availableTeams[1] ?? "FlyQuest", "Bo5", "hard")
-  );
-
-  const [scoutTeam, setScoutTeam] = useState<string>(availableTeams[1] ?? availableTeams[0] ?? "FlyQuest");
-  const [compareTeam, setCompareTeam] = useState<string>("__baseline__");
-
-  const activeGame = series.games[series.activeGameIndex]!;
+  const activeGame = series ? series.games[series.activeGameIndex]! : null;
 
   const blueProfile = useMemo(
-    () => computeTeamMacroProfile(activeGame.blueTeam, dataset.matches, baseline),
-    [activeGame.blueTeam, dataset.matches, baseline]
+    () =>
+      dataset && baseline && activeGame
+        ? computeTeamMacroProfile(activeGame.blueTeam, dataset.matches, baseline)
+        : null,
+    [activeGame, dataset, baseline]
   );
   const redProfile = useMemo(
-    () => computeTeamMacroProfile(activeGame.redTeam, dataset.matches, baseline),
-    [activeGame.redTeam, dataset.matches, baseline]
+    () =>
+      dataset && baseline && activeGame
+        ? computeTeamMacroProfile(activeGame.redTeam, dataset.matches, baseline)
+        : null,
+    [activeGame, dataset, baseline]
   );
   const scoutProfile = useMemo(
-    () => computeTeamMacroProfile(scoutTeam, dataset.matches, baseline),
-    [scoutTeam, dataset.matches, baseline]
+    () =>
+      dataset && baseline
+        ? computeTeamMacroProfile(scoutTeam, dataset.matches, baseline)
+        : null,
+    [scoutTeam, dataset, baseline]
   );
   const compareProfile = useMemo(
     () =>
-      compareTeam !== "__baseline__"
+      dataset && baseline && compareTeam !== "__baseline__"
         ? computeTeamMacroProfile(compareTeam, dataset.matches, baseline)
         : null,
-    [compareTeam, dataset.matches, baseline]
+    [compareTeam, dataset, baseline]
   );
 
-  const historicalSeries = useMemo(() => groupHistoricalSeries(dataset.matches), [dataset.matches]);
+  const historicalSeries = useMemo(
+    () => (dataset ? groupHistoricalSeries(dataset.matches) : []),
+    [dataset]
+  );
 
   const handleCycleTheme = () => {
     setThemePref((prev) =>
@@ -122,15 +158,16 @@ export function App() {
   };
 
   const handleSelectChampion = (championId: string) => {
-    setSeries((prev) => applyDraftSelection(prev, prev.activeGameIndex, championId));
+    setSeries((prev) => (prev ? applyDraftSelection(prev, prev.activeGameIndex, championId) : prev));
   };
 
   const handleUndo = () => {
-    setSeries((prev) => undoDraftStep(prev, prev.activeGameIndex));
+    setSeries((prev) => (prev ? undoDraftStep(prev, prev.activeGameIndex) : prev));
   };
 
   const handleResetGame = () => {
     setSeries((prev) => {
+      if (!prev) return prev;
       const g = prev.games[prev.activeGameIndex]!;
       const nextGames = [...prev.games];
       nextGames[prev.activeGameIndex] = createEmptyGame(g.gameNumber, g.blueTeam, g.redTeam);
@@ -139,7 +176,9 @@ export function App() {
   };
 
   const handleAutoDraftRemaining = () => {
+    if (!dataset || !baseline) return;
     setSeries((prev) => {
+      if (!prev) return prev;
       let current = prev;
       for (let safety = 0; safety < 20; safety++) {
         const g = current.games[current.activeGameIndex]!;
@@ -165,11 +204,12 @@ export function App() {
   };
 
   const handleRecordWinner = (winner: Side) => {
-    setSeries((prev) => recordGameWinner(prev, prev.activeGameIndex, winner, true));
+    setSeries((prev) => (prev ? recordGameWinner(prev, prev.activeGameIndex, winner, true) : prev));
   };
 
   const handleSwapCurrentSides = () => {
     setSeries((prev) => {
+      if (!prev) return prev;
       const g = prev.games[prev.activeGameIndex]!;
       const nextGames = [...prev.games];
       nextGames[prev.activeGameIndex] = {
@@ -188,6 +228,7 @@ export function App() {
     fearlessMode?: FearlessMode;
   }) => {
     setSeries((prev) => {
+      if (!prev) return prev;
       const nextTeamA = patch.teamA ?? prev.teamA;
       const nextTeamB = patch.teamB ?? prev.teamB;
       const nextFormat = patch.format ?? prev.format;
@@ -260,6 +301,7 @@ export function App() {
   };
 
   const handleImportCustomJson = (raw: string) => {
+    if (!bundled) return { ok: false as const, error: "Dataset still loading." };
     const res = validateCustomMatchesJson(raw, bundled);
     if (!res.ok) return res;
     setDataset(res.dataset);
@@ -273,14 +315,16 @@ export function App() {
   };
 
   const handleResetToBundledData = () => {
+    if (!bundled) return;
     setDataset(bundled);
     setVerificationNote(null);
     const teams = getAvailableTeams(bundled.matches, bundled.metadata.featuredTeams);
-    setSeries(createSeries(teams[0] ?? "Cloud9", teams[1] ?? "FlyQuest", "Bo5", "hard"));
-    setScoutTeam(teams[1] ?? "FlyQuest");
+    setSeries(createSeries(teams[0] ?? "T1", teams[1] ?? "Gen.G", "Bo5", "hard"));
+    setScoutTeam(teams[1] ?? "Gen.G");
   };
 
   const handleVerifyDataset = async () => {
+    if (!dataset) return;
     setIsLoading(true);
     setVerificationNote(null);
     try {
@@ -315,6 +359,14 @@ export function App() {
     }
   };
 
+  const skeleton = (
+    <div className="skeleton-wrap" data-testid="loading-skeleton">
+      <div className="skeleton-line" style={{ width: "28%", height: 20 }} />
+      <div className="skeleton-line" style={{ width: "100%", height: 56 }} />
+      <div className="skeleton-line" style={{ width: "100%", height: 280 }} />
+    </div>
+  );
+
   return (
     <div className="app-shell">
       <TopNav
@@ -323,18 +375,14 @@ export function App() {
         themePref={themePref}
         resolvedTheme={resolvedTheme}
         onCycleTheme={handleCycleTheme}
-        matchCount={dataset.metadata.matchCount}
-        patchVersion={dataset.metadata.ddragonVersion}
-        isCustomImport={dataset.metadata.isCustomImport}
+        matchCount={dataset?.metadata.matchCount ?? 400}
+        patchVersion={dataset?.metadata.ddragonVersion ?? "16.24.1"}
+        isCustomImport={dataset?.metadata.isCustomImport}
       />
 
       <main className="main-container">
-        {isLoading ? (
-          <div className="skeleton-wrap" data-testid="loading-skeleton">
-            <div className="skeleton-line" style={{ width: "28%", height: 18 }} />
-            <div className="skeleton-line" style={{ width: "100%", height: 52 }} />
-            <div className="skeleton-line" style={{ width: "100%", height: 260 }} />
-          </div>
+        {isLoading || !dataset || !series || !baseline || !blueProfile || !redProfile || !scoutProfile ? (
+          skeleton
         ) : activeView === "draft" ? (
           <DraftRoom
             series={series}
@@ -348,7 +396,7 @@ export function App() {
             onAutoDraftRemaining={handleAutoDraftRemaining}
             onResetGame={handleResetGame}
             onRecordWinner={handleRecordWinner}
-            onChangeGame={(idx) => setSeries((prev) => ({ ...prev, activeGameIndex: idx }))}
+            onChangeGame={(idx) => setSeries((prev) => (prev ? { ...prev, activeGameIndex: idx } : prev))}
             onSwapCurrentSides={handleSwapCurrentSides}
             onUpdateSeriesSettings={handleUpdateSeriesSettings}
             onInspectTeam={(team) => {
@@ -356,36 +404,40 @@ export function App() {
               setActiveView("scouting");
             }}
           />
-        ) : activeView === "scouting" ? (
-          <MacroScouting
-            selectedTeam={scoutTeam}
-            compareTeam={compareTeam}
-            availableTeams={availableTeams}
-            profile={scoutProfile}
-            compareProfile={compareProfile}
-            baseline={baseline}
-            champById={champById}
-            onSelectTeam={setScoutTeam}
-            onSelectCompareTeam={setCompareTeam}
-            onStartSeriesAgainst={(opp) => {
-              const ourTeam =
-                availableTeams.find((t) => t !== opp) ?? series.teamA;
-              setSeries(createSeries(ourTeam, opp, "Bo5", "hard"));
-              setActiveView("draft");
-            }}
-          />
         ) : (
-          <SeriesDataView
-            series={series}
-            dataset={dataset}
-            historicalSeries={historicalSeries}
-            champById={champById}
-            verificationNote={verificationNote}
-            onLoadHistoricalSeries={handleLoadHistoricalSeries}
-            onImportCustomJson={handleImportCustomJson}
-            onResetToBundledData={handleResetToBundledData}
-            onVerifyDataset={handleVerifyDataset}
-          />
+          <Suspense fallback={skeleton}>
+            {activeView === "scouting" ? (
+              <MacroScouting
+                selectedTeam={scoutTeam}
+                compareTeam={compareTeam}
+                availableTeams={availableTeams}
+                profile={scoutProfile}
+                compareProfile={compareProfile}
+                baseline={baseline}
+                champById={champById}
+                onSelectTeam={setScoutTeam}
+                onSelectCompareTeam={setCompareTeam}
+                onStartSeriesAgainst={(opp) => {
+                  const ourTeam =
+                    availableTeams.find((t) => t !== opp) ?? series.teamA;
+                  setSeries(createSeries(ourTeam, opp, "Bo5", "hard"));
+                  setActiveView("draft");
+                }}
+              />
+            ) : (
+              <SeriesDataView
+                series={series}
+                dataset={dataset}
+                historicalSeries={historicalSeries}
+                champById={champById}
+                verificationNote={verificationNote}
+                onLoadHistoricalSeries={handleLoadHistoricalSeries}
+                onImportCustomJson={handleImportCustomJson}
+                onResetToBundledData={handleResetToBundledData}
+                onVerifyDataset={handleVerifyDataset}
+              />
+            )}
+          </Suspense>
         )}
       </main>
     </div>

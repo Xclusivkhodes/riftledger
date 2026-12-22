@@ -2,98 +2,106 @@
 [data-theme="light"] {
   --bg-canvas: #ffffff;
   --bg-subtle: #f7f7f6;
-  --bg-surface: #f2f2f0;
-  --bg-hover: #efefec;
-  --bg-active: #e8e8e4;
+  --bg-surface: #f1f1ef;
+  --bg-hover: #eaeae7;
+  --bg-active: #e2e2de;
 
-  --border: #e5e5e2;
+  --border: #e3e3df;
   --border-subtle: #ededeb;
-  --border-strong: #c8c8c3;
+  --border-strong: #c5c5bf;
 
   --text-primary: #111110;
-  --text-secondary: #52524e;
-  --text-muted: #7c7c76;
+  --text-secondary: #484844;
+  --text-muted: #6c6c65;
 
   /* Monochrome ink primary action — zero generic SaaS blue */
   --ink: #111110;
   --ink-hover: #292926;
   --ink-contrast: #ffffff;
 
-  /* Restrained LoL domain semantic accents (used as thin rules, dots, and text — never heavy boxes) */
+  /* Restrained LoL domain semantic accents */
   --blue-side: #1d5c9e;
-  --blue-side-subtle: rgba(29, 92, 158, 0.07);
-  --blue-side-border: rgba(29, 92, 158, 0.35);
+  --blue-side-subtle: rgba(29, 92, 158, 0.08);
+  --blue-side-border: rgba(29, 92, 158, 0.4);
 
   --red-side: #b6362e;
-  --red-side-subtle: rgba(182, 54, 46, 0.07);
-  --red-side-border: rgba(182, 54, 46, 0.35);
+  --red-side-subtle: rgba(182, 54, 46, 0.08);
+  --red-side-border: rgba(182, 54, 46, 0.4);
 
   /* Signature Fearless Lockout copper-amber */
-  --fearless: #a35c0a;
-  --fearless-subtle: rgba(163, 92, 10, 0.08);
-  --fearless-border: rgba(163, 92, 10, 0.35);
+  --fearless: #9a4f06;
+  --fearless-subtle: rgba(154, 79, 6, 0.09);
+  --fearless-border: rgba(154, 79, 6, 0.4);
+  --fearless-badge-bg: #9a3412;
+  --fearless-badge-fg: #ffffff;
 
-  --positive: #1d6f42;
-  --positive-subtle: rgba(29, 111, 66, 0.08);
+  --positive: #166534;
+  --positive-subtle: rgba(22, 101, 52, 0.09);
 
   --negative: #b6362e;
-  --negative-subtle: rgba(182, 54, 46, 0.08);
-  --negative-border: rgba(182, 54, 46, 0.3);
+  --negative-subtle: rgba(182, 54, 46, 0.09);
+  --negative-border: rgba(182, 54, 46, 0.35);
 
   /* Damage bar tones */
   --dmg-ad: #c25e33;
   --dmg-ap: #3b6ea5;
   --dmg-mixed: #8a8a83;
+
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 [data-theme="dark"] {
   --bg-canvas: #0a0a0a;
   --bg-subtle: #111111;
-  --bg-surface: #161616;
-  --bg-hover: #1c1c1c;
-  --bg-active: #242424;
+  --bg-surface: #171717;
+  --bg-hover: #1f1f1f;
+  --bg-active: #272727;
 
-  --border: #222222;
-  --border-subtle: #1a1a1a;
-  --border-strong: #3a3a38;
+  --border: #252525;
+  --border-subtle: #1c1c1c;
+  --border-strong: #3d3d3a;
 
-  --text-primary: #f4f4f2;
-  --text-secondary: #a1a19b;
-  --text-muted: #6e6e68;
+  --text-primary: #f5f5f3;
+  --text-secondary: #b8b8b0;
+  --text-muted: #8c8c84;
 
-  --ink: #f4f4f2;
-  --ink-hover: #dcdcd8;
+  --ink: #f5f5f3;
+  --ink-hover: #dfdfd9;
   --ink-contrast: #0a0a0a;
 
-  --blue-side: #679fd9;
-  --blue-side-subtle: rgba(103, 159, 217, 0.09);
-  --blue-side-border: rgba(103, 159, 217, 0.38);
+  --blue-side: #6ea8e5;
+  --blue-side-subtle: rgba(110, 168, 229, 0.11);
+  --blue-side-border: rgba(110, 168, 229, 0.45);
 
-  --red-side: #dc6d66;
-  --red-side-subtle: rgba(220, 109, 102, 0.09);
-  --red-side-border: rgba(220, 109, 102, 0.38);
+  --red-side: #e37770;
+  --red-side-subtle: rgba(227, 119, 112, 0.11);
+  --red-side-border: rgba(227, 119, 112, 0.45);
 
-  --fearless: #d89b3c;
-  --fearless-subtle: rgba(216, 155, 60, 0.1);
-  --fearless-border: rgba(216, 155, 60, 0.4);
+  --fearless: #e59a2d;
+  --fearless-subtle: rgba(229, 154, 45, 0.12);
+  --fearless-border: rgba(229, 154, 45, 0.48);
+  --fearless-badge-bg: #e59624;
+  --fearless-badge-fg: #0a0a0a;
 
-  --positive: #52b77a;
-  --positive-subtle: rgba(82, 183, 122, 0.1);
+  --positive: #5ec284;
+  --positive-subtle: rgba(94, 194, 132, 0.12);
 
-  --negative: #dc6d66;
-  --negative-subtle: rgba(220, 109, 102, 0.1);
-  --negative-border: rgba(220, 109, 102, 0.35);
+  --negative: #e37770;
+  --negative-subtle: rgba(227, 119, 112, 0.12);
+  --negative-border: rgba(227, 119, 112, 0.4);
 
   --dmg-ad: #d97c54;
-  --dmg-ap: #679fd9;
-  --dmg-mixed: #7e7e77;
+  --dmg-ap: #6ea8e5;
+  --dmg-mixed: #8a8a83;
+
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
 :root {
   --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
 }

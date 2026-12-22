@@ -6,7 +6,7 @@ import {
   DraftSeries,
   HistoricalSeriesSummary,
 } from "../types/domain";
-import { exportSeriesMarkdown } from "../data/dataLoader";
+import { exportSeriesMarkdown } from "../data/matchUtils";
 import { getFearlessLockouts, getSeriesScore } from "../engine/fearlessEngine";
 
 interface SeriesDataViewProps {
